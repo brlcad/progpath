@@ -10,8 +10,21 @@
 #  define getcwd _getcwd
 #  define mkdir_compat(path) _mkdir(path)
 #  define rmdir_compat(path) _rmdir(path)
-#  define setenv_compat(name, value) _putenv_s(name, value)
 #  define TEST_NAME "test_method_priority.exe"
+
+/* Older Windows CRTs provide _putenv, which copies the supplied string. */
+static int setenv_compat(const char *name, const char *value) {
+  size_t size = strlen(name) + strlen(value) + sizeof("=");
+  char *entry = (char *)malloc(size);
+  int result;
+
+  if (!entry)
+    return -1;
+  snprintf(entry, size, "%s=%s", name, value);
+  result = _putenv(entry);
+  free(entry);
+  return result;
+}
 #else
 #  include <sys/stat.h>
 #  include <unistd.h>
