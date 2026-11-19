@@ -30,7 +30,7 @@
 #  include <unistd.h>
 #endif
 
-#ifdef HAVE_IO_H
+#if defined(HAVE_IO_H) && defined(_WIN32) && !defined(__CYGWIN__)
 #  define access _access
 #endif
 
