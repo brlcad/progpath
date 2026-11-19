@@ -152,13 +152,14 @@ function(CHECK_PROG_PATH)
   check_struct_has_member("struct psinfo" pr_argv sys/procfs.h HAVE_STRUCT_PSINFO)
   check_struct_has_member("struct prpsinfo" pr_fname sys/procfs.h HAVE_STRUCT_PRPSINFO)
   
-  # C constructor attributes/pragmas for auto initialization
+  # Check known attribute support as well as syntax: some compilers silently
+  # ignore constructor attributes, which would lose the startup directory.
   check_c_source_compiles(
-    "static void init(void) {}\n__attribute__((constructor)) static void my_init(void) { init(); }\nint main(void) { return 0; }"
+    "#if defined(__has_attribute)\n#  if !__has_attribute(constructor) || !__has_attribute(destructor)\n#    error Automatic lifecycle attributes are unavailable\n#  endif\n#elif !defined(__GNUC__)\n#  error Automatic lifecycle attribute support cannot be established\n#endif\nstatic void init(void) {}\n__attribute__((constructor)) static void my_init(void) { init(); }\n__attribute__((destructor)) static void my_fini(void) {}\nint main(void) { return 0; }"
     HAVE_ATTRIBUTE_CONSTRUCTOR
   )
   check_c_source_compiles(
-    "#pragma section(\".CRT$XCU\",read)\nstatic void init(void) {}\n__declspec(allocate(\".CRT$XCU\")) void (* const init_ptr)(void) = init;\nint main(void) { return 0; }"
+    "#ifndef _MSC_VER\n#  error The CRT section lifecycle requires an MSVC-compatible compiler\n#endif\n#pragma section(\".CRT$XCU\",read)\n#pragma section(\".CRT$XPU\",read)\nstatic void init(void) {}\n__declspec(allocate(\".CRT$XCU\")) void (* const init_ptr)(void) = init;\n__declspec(allocate(\".CRT$XPU\")) void (* const fini_ptr)(void) = init;\nint main(void) { return 0; }"
     HAVE_PRAGMA_SECTION
   )
   
