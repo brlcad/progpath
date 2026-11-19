@@ -10,13 +10,13 @@
 #  include <direct.h>
 #  define mkdir_compat(path) _mkdir(path)
 #  define getcwd_compat _getcwd
-#  define unsetenv_compat(name) _putenv_s(name, "")
+#  define unset_pwd() _putenv("PWD=")
 #else
 #  include <sys/stat.h>
 #  include <unistd.h>
 #  define mkdir_compat(path) mkdir(path, 0777)
 #  define getcwd_compat getcwd
-#  define unsetenv_compat(name) unsetenv(name)
+#  define unset_pwd() unsetenv("PWD")
 #endif
 
 static int ensure_dir(const char *path) {
@@ -42,7 +42,10 @@ int main(void) {
   if (ensure_dir("single_header_c_dir") != 0)
     return 1;
 
-  unsetenv_compat("PWD");
+  if (unset_pwd() != 0) {
+    fprintf(stderr, "FAIL: could not unset PWD\n");
+    return 1;
+  }
 
   if (chdir("single_header_c_dir") != 0) {
     fprintf(stderr, "FAIL: chdir(single_header_c_dir) failed\n");
