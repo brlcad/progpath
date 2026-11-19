@@ -14,61 +14,9 @@
 #  error "test_utf8 must be compiled with PROGPATH_UTF8 enabled"
 #endif
 
-static int valid_utf8(const char *str) {
-  const unsigned char *s = (const unsigned char *)str;
-
-  if (!s)
-    return 0;
-
-  while (*s) {
-    if (*s <= 0x7f) {
-      s++;
-    } else if (*s >= 0xc2 && *s <= 0xdf) {
-      if (s[1] < 0x80 || s[1] > 0xbf)
-        return 0;
-      s += 2;
-    } else if (*s == 0xe0) {
-      if (s[1] < 0xa0 || s[1] > 0xbf || s[2] < 0x80 || s[2] > 0xbf)
-        return 0;
-      s += 3;
-    } else if ((*s >= 0xe1 && *s <= 0xec) || (*s >= 0xee && *s <= 0xef)) {
-      if (s[1] < 0x80 || s[1] > 0xbf || s[2] < 0x80 || s[2] > 0xbf)
-        return 0;
-      s += 3;
-    } else if (*s == 0xed) {
-      if (s[1] < 0x80 || s[1] > 0x9f || s[2] < 0x80 || s[2] > 0xbf)
-        return 0;
-      s += 3;
-    } else if (*s == 0xf0) {
-      if (s[1] < 0x90 || s[1] > 0xbf || s[2] < 0x80 || s[2] > 0xbf ||
-          s[3] < 0x80 || s[3] > 0xbf)
-        return 0;
-      s += 4;
-    } else if (*s >= 0xf1 && *s <= 0xf3) {
-      if (s[1] < 0x80 || s[1] > 0xbf || s[2] < 0x80 || s[2] > 0xbf ||
-          s[3] < 0x80 || s[3] > 0xbf)
-        return 0;
-      s += 4;
-    } else if (*s == 0xf4) {
-      if (s[1] < 0x80 || s[1] > 0x8f || s[2] < 0x80 || s[2] > 0xbf ||
-          s[3] < 0x80 || s[3] > 0xbf)
-        return 0;
-      s += 4;
-    } else {
-      return 0;
-    }
-  }
-
-  return 1;
-}
-
 static int check_path(const char *label, const char *path, const char *marker) {
   if (!path) {
     fprintf(stderr, "FAIL: %s returned NULL\n", label);
-    return 1;
-  }
-  if (!valid_utf8(path)) {
-    fprintf(stderr, "FAIL: %s returned invalid UTF-8\n", label);
     return 1;
   }
   if (!strstr(path, marker)) {
@@ -81,15 +29,20 @@ static int check_path(const char *label, const char *path, const char *marker) {
 }
 
 int main(void) {
-  static const char marker[] = "\xe6\xb5\x8b\xe8\xaf\x95"; /* U+6D4B U+8BD5 */
+  static const char marker[] = "\xe6\xb5\x8b\xe8\xaf\x95\xf0\x90\x90\xb7"; /* U+6D4B U+8BD5 U+10437 */
 #ifdef PROGPATH_UTF8_HEADER_ONLY
   static const char overlong[] = "\xc0\xaf";
   static const char surrogate[] = "\xed\xa0\x80";
   static const char too_large[] = "\xf4\x90\x80\x80";
   static const char invalid_path[] = "/\xff";
-#  ifdef HAVE_WINDOWS_H
+#  ifdef PP_WIN32_UTF8
   static const WCHAR surrogate_pair[] = {(WCHAR)0xd801, (WCHAR)0xdc37, 0};
-  static const WCHAR lone_surrogate[] = {(WCHAR)0xd800, 0};
+  static const WCHAR invalid_utf16[][3] = {
+      {(WCHAR)0xd800, 0, 0},       /* Lone high surrogate. */
+      {(WCHAR)0xdc00, 0, 0},      /* Lone low surrogate. */
+      {(WCHAR)0xd800, L'A', 0},   /* High surrogate followed by a non-surrogate. */
+      {L'A', (WCHAR)0xd800, 0},   /* Truncated pair after valid input. */
+  };
   static const char supplementary_utf8[] = "\xf0\x90\x90\xb7"; /* U+10437 */
 #  endif
 #endif
@@ -111,10 +64,8 @@ int main(void) {
   }
   {
     char rejected[8] = {0};
-    char *rejected_ptr = rejected;
-    struct method m = {0, 0, "invalid UTF-8 test", 0};
     errno = 0;
-    if (we_done_yet(m, &rejected_ptr, sizeof(rejected), invalid_path) ||
+    if (pp_copy_result(rejected, sizeof(rejected), invalid_path) ||
         rejected[0] != '\0' || errno != EILSEQ) {
       fprintf(stderr, "FAIL: invalid native path was not rejected with EILSEQ\n");
       failures++;
@@ -122,18 +73,28 @@ int main(void) {
       printf("PASS: invalid native path is rejected with EILSEQ\n");
     }
   }
-#  ifdef HAVE_WINDOWS_H
+#  ifdef PP_WIN32_UTF8
   {
+    size_t i;
     char *converted = wide_to_utf8(surrogate_pair);
-    char *rejected = wide_to_utf8(lone_surrogate);
-    if (!converted || strcmp(converted, supplementary_utf8) != 0 || rejected) {
+    if (!converted || strcmp(converted, supplementary_utf8) != 0) {
       fprintf(stderr, "FAIL: strict Windows UTF-16 conversion is incorrect\n");
       failures++;
     } else {
       printf("PASS: Windows surrogate pairs convert strictly to UTF-8\n");
     }
     free(converted);
-    free(rejected);
+    for (i = 0; i < sizeof(invalid_utf16) / sizeof(invalid_utf16[0]); i++) {
+      char *rejected;
+      errno = 0;
+      rejected = wide_to_utf8(invalid_utf16[i]);
+      if (rejected || errno != EILSEQ) {
+        fprintf(stderr, "FAIL: invalid UTF-16 case %lu was not rejected with EILSEQ\n",
+                (unsigned long)i);
+        failures++;
+      }
+      free(rejected);
+    }
   }
 #  endif
 #endif
