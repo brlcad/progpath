@@ -13,10 +13,12 @@ on:
         default: all
         options:
           - all
+          - cygwin
           - haiku
           - hurd
           - redox
           - reactos
+          - rtems
           - cfarm
       utf8:
         description: Enable UTF-8 paths
@@ -58,6 +60,33 @@ jobs:
       - name: Test
         working-directory: build
         run: ctest -C Debug --output-on-failure --verbose
+
+  # Cygwin adds a POSIX runtime on the same host as native Windows coverage.
+  cygwin:
+    if: github.event_name != 'workflow_dispatch' || inputs.suite == 'all' || inputs.suite == 'cygwin'
+    name: Cygwin (x86_64)
+    runs-on: windows-2022
+    env:
+      CHERE_INVOKING: '1'
+      CYGWIN_NOWINPATH: '1'
+    defaults:
+      run:
+        shell: D:\cygwin\bin\bash.exe --login -eo pipefail -o igncr {0}
+    steps:
+      - name: Preserve shell script line endings
+        shell: pwsh
+        run: git config --global core.autocrlf input
+      - uses: actions/checkout@v6
+      - uses: cygwin/cygwin-install-action@v7
+        with:
+          packages: cmake gcc-g++ make
+      - name: Configure
+        run: cmake -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug -DPROGPATH_UTF8=${{ env.PROGPATH_UTF8_MODE }}
+      - name: Build
+        run: cmake --build build
+      - name: Test
+        working-directory: build
+        run: ctest --output-on-failure --verbose
 
   # 2. MACOS
   macos-suite:
@@ -393,33 +422,38 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
-      - name: Install MinGW
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-mingw-w64-i686-win32 g++-mingw-w64-i686-win32
-          i686-w64-mingw32-gcc --version
-          i686-w64-mingw32-g++ --version
-          cmake --version
       - name: Build for ReactOS
         run: |
+          # Newer MinGW runtimes import Windows APIs absent from ReactOS 0.4.15.
           # The VM syncs $HOME/work to C:\work, independently of the checkout name.
-          cmake -B "$HOME/work/reactos-build" \
-            -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=i686 \
-            -DCMAKE_C_COMPILER=i686-w64-mingw32-gcc \
-            -DCMAKE_CXX_COMPILER=i686-w64-mingw32-g++ \
-            -DCMAKE_EXE_LINKER_FLAGS=-static -DCMAKE_SHARED_LINKER_FLAGS=-static \
-            -DCMAKE_BUILD_TYPE=Debug -DPROGPATH_UTF8=${{ env.PROGPATH_UTF8_MODE }}
-          cmake --build "$HOME/work/reactos-build"
-          ctest --test-dir "$HOME/work/reactos-build" --output-on-failure -R '^validate_config_symbols$'
-          if [ "${{ env.PROGPATH_UTF8_MODE }}" = ON ]; then
-            # The pinned guest tar uses ANSI paths; restore Unicode inside ReactOS.
-            i686-w64-mingw32-gcc -Wall -Wextra -Werror -static \
-              .github/scripts/reactos-utf8.c -o "$HOME/work/reactos-build/restore-reactos-utf8.exe"
-            mv "$HOME/work/reactos-build/tests/utf8-测试" "$HOME/work/reactos-build/tests/utf8-staging"
-          fi
-          find "$HOME/work/reactos-build/tests" -type f -name 'test_*.exe' \
-            | wc -l | tr -d '[:space:]' >"$HOME/work/reactos-build/expected-test-count.txt"
-          cp .github/scripts/test-reactos.cmd "$HOME/work/reactos-build/"
+          mkdir -p "$HOME/work/reactos-build"
+          docker run --rm -i --volume "$PWD:/src:ro" \
+            --volume "$HOME/work/reactos-build:/build" --workdir /src \
+            --env PROGPATH_UTF8_MODE ubuntu:22.04 bash -euo pipefail <<'BUILD'
+            apt-get update
+            apt-get install -y --no-install-recommends \
+              cmake make gcc-mingw-w64-i686-win32 g++-mingw-w64-i686-win32
+            i686-w64-mingw32-gcc-win32 --version
+            i686-w64-mingw32-g++-win32 --version
+            cmake --version
+            cmake -B /build \
+              -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=i686 \
+              -DCMAKE_C_COMPILER=i686-w64-mingw32-gcc-win32 \
+              -DCMAKE_CXX_COMPILER=i686-w64-mingw32-g++-win32 \
+              -DCMAKE_EXE_LINKER_FLAGS=-static -DCMAKE_SHARED_LINKER_FLAGS=-static \
+              -DCMAKE_BUILD_TYPE=Debug -DPROGPATH_UTF8="$PROGPATH_UTF8_MODE"
+            cmake --build /build
+            ctest --test-dir /build --output-on-failure -R '^validate_config_symbols$'
+            if [ "$PROGPATH_UTF8_MODE" = ON ]; then
+              # The pinned guest tar uses ANSI paths; restore Unicode inside ReactOS.
+              i686-w64-mingw32-gcc-win32 -Wall -Wextra -Werror -static \
+                .github/scripts/reactos-utf8.c -o /build/restore-reactos-utf8.exe
+              mv /build/tests/utf8-测试 /build/tests/utf8-staging
+            fi
+            find /build/tests -type f -name 'test_*.exe' \
+              | wc -l | tr -d '[:space:]' >/build/expected-test-count.txt
+            cp .github/scripts/test-reactos.cmd /build/
+          BUILD
       - name: Test in ReactOS
         uses: vmactions/reactos-vm@v1.0.5
         with:
@@ -431,7 +465,7 @@ jobs:
           run: |
             ver
             set "PROGPATH_DEBUG=${{ env.PROGPATH_DEBUG }}"
-            call C:\work\reactos-build\test-reactos.cmd C:\work\reactos-build
+            cmd /c C:\work\reactos-build\test-reactos.cmd C:\work\reactos-build
 
   # 11. GCC Compile Farm (Remote SSH)
   cfarm:
@@ -518,5 +552,37 @@ jobs:
               redoxer env cmake --build build
               redoxer exec --output - uname -a
               cd build
-              ctest --output-on-failure --verbose
+              # Bound a stalled guest without hiding its failure or serial diagnostics.
+              ctest --timeout 120 --output-on-failure --verbose
             '
+
+  # 13. RTEMS — compile and link only; RTEMS has no ordinary process runtime.
+  rtems-suite:
+    if: github.event_name != 'workflow_dispatch' || inputs.suite == 'all' || inputs.suite == 'rtems'
+    name: RTEMS (sparc build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set SDK directory
+        run: printf 'RTEMS_PREFIX=%s/rtems-sdk\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@v6
+        id: rtems-cache
+        with:
+          path: ${{ env.RTEMS_PREFIX }}
+          key: rtems-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('.github/scripts/test-rtems.sh') }}
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bison flex texinfo install-info python3-dev python-is-python3 \
+            libncurses-dev zlib1g-dev xz-utils unzip pax cmake pkg-config
+      - name: Prepare RTEMS 6.3 / erc32
+        run: sh .github/scripts/test-rtems.sh --prepare
+      - uses: actions/cache/save@v6
+        if: steps.rtems-cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ env.RTEMS_PREFIX }}
+          key: ${{ steps.rtems-cache.outputs.cache-primary-key }}
+      - name: Compile for RTEMS 6.3 / erc32
+        run: sh .github/scripts/test-rtems.sh
