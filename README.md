@@ -129,6 +129,7 @@ Windows systems. badges reflect current status for each environment:
 | OS Group | Environment | Architecture | Status |
 |---|---|---|---|
 | **Windows** | Windows Server 2022 | x86_64 | [![Windows 2022](https://img.shields.io/github/check-runs/brlcad/progpath/main?nameFilter=Windows%20%28windows-2022%29&label=test)](https://github.com/brlcad/progpath/actions/workflows/matrix.yml) |
+| | Cygwin | x86_64 | [![Cygwin](https://img.shields.io/github/check-runs/brlcad/progpath/main?nameFilter=Cygwin%20%28x86_64%29&label=test)](https://github.com/brlcad/progpath/actions/workflows/matrix.yml) |
 | **macOS** | macOS 15 | arm64 | [![macOS 15](https://img.shields.io/github/check-runs/brlcad/progpath/main?nameFilter=macOS%20%28macos-15%29&label=test)](https://github.com/brlcad/progpath/actions/workflows/matrix.yml) |
 | **Linux** | Ubuntu | x86_64 | [![Ubuntu](https://img.shields.io/github/check-runs/brlcad/progpath/main?nameFilter=Linux%20%28Ubuntu%29&label=test)](https://github.com/brlcad/progpath/actions/workflows/matrix.yml) |
 | | Alpine | x86_64 | [![Alpine](https://img.shields.io/github/check-runs/brlcad/progpath/main?nameFilter=Linux%20%28Alpine%29&label=test)](https://github.com/brlcad/progpath/actions/workflows/matrix.yml) |
@@ -152,6 +153,7 @@ Windows systems. badges reflect current status for each environment:
 | **GNU** | GNU/Hurd 2025 | x86_64 | [![GNU/Hurd](https://img.shields.io/github/check-runs/brlcad/progpath/main?nameFilter=GNU%2FHurd%20%282025%29&label=test)](https://github.com/brlcad/progpath/actions/workflows/matrix.yml) |
 | **Redox** | Redox | x86_64 | [![Redox](https://img.shields.io/github/check-runs/brlcad/progpath/main?nameFilter=Redox%20%28x86_64%29&label=test)](https://github.com/brlcad/progpath/actions/workflows/matrix.yml) |
 | **ReactOS** | ReactOS 0.4.15 | i386 | [![ReactOS](https://img.shields.io/github/check-runs/brlcad/progpath/main?nameFilter=ReactOS%20%280.4.15%29&label=test)](https://github.com/brlcad/progpath/actions/workflows/matrix.yml) |
+| **RTEMS** | RTEMS 6.3 (erc32) | sparc | [![RTEMS build](https://img.shields.io/github/check-runs/brlcad/progpath/main?nameFilter=RTEMS%20%28sparc%20build%29&label=build)](https://github.com/brlcad/progpath/actions/workflows/matrix.yml) |
 
 ---
 &copy; 2021-2026 Christopher Sean Morrison [@brlcad]
