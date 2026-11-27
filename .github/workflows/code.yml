@@ -94,7 +94,9 @@ jobs:
         sudo apt-get install -y clang-format
 
     - name: Check Formatting
-      run: find . \( -name "*.[ch]" -o -name "*.cpp" \) -not -path "./build*" -not -path "./.git*" | xargs clang-format --dry-run --Werror
+      run: |
+        find . \( -name "*.[ch]" -o -name "*.cpp" \) -not -path "./build*" -not -path "./.git*" | xargs clang-format --dry-run --Werror
+        clang-format --assume-filename=progpath.h --dry-run --Werror < progpath.h.in
 
   cppcheck:
     if: github.event_name != 'schedule'
@@ -131,7 +133,12 @@ jobs:
       uses: github/codeql-action/init@v4
       with:
         languages: cpp
-        build-mode: none
+        build-mode: manual
+
+    - name: Build configured implementation
+      run: |
+        cmake -S . -B build
+        cmake --build build --parallel
 
     - name: Perform CodeQL Analysis
       uses: github/codeql-action/analyze@v4
