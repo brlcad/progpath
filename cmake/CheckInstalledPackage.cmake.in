@@ -1,0 +1,69 @@
+set(_check_root "@CMAKE_CURRENT_BINARY_DIR@/installed-package-check")
+set(_library_build "${_check_root}/library")
+set(_consumer_build "${_check_root}/consumer")
+set(_original_prefix "${_check_root}/prefix original")
+set(_relocated_prefix "${_check_root}/prefix relocated")
+set(_custom_libdir "lib/progpath-custom")
+set(_custom_includedir "include/progpath-custom")
+set(_custom_bindir "bin/progpath-custom")
+
+if (NOT PROGPATH_TEST_CONFIG)
+  set(PROGPATH_TEST_CONFIG "Release")
+endif ()
+
+function(run_package_step _working_directory)
+  execute_process(COMMAND ${ARGN}
+    WORKING_DIRECTORY "${_working_directory}"
+    RESULT_VARIABLE _result OUTPUT_VARIABLE _output ERROR_VARIABLE _error)
+  if (NOT _result EQUAL 0)
+    message(FATAL_ERROR "Package check failed (${_result}): ${ARGN}\n${_output}\n${_error}")
+  endif ()
+  message(STATUS "${_output}")
+endfunction()
+
+file(REMOVE_RECURSE "${_check_root}")
+file(MAKE_DIRECTORY "${_library_build}" "${_consumer_build}")
+set(_generator_args -G "@CMAKE_GENERATOR@")
+if (NOT "@CMAKE_GENERATOR_PLATFORM@" STREQUAL "")
+  list(APPEND _generator_args -A "@CMAKE_GENERATOR_PLATFORM@")
+endif ()
+if (NOT "@CMAKE_GENERATOR_TOOLSET@" STREQUAL "")
+  list(APPEND _generator_args -T "@CMAKE_GENERATOR_TOOLSET@")
+endif ()
+set(_compiler_args
+  "-DCMAKE_C_COMPILER:FILEPATH=@CMAKE_C_COMPILER@"
+  "-DCMAKE_CXX_COMPILER:FILEPATH=@CMAKE_CXX_COMPILER@"
+  "-DCMAKE_C_FLAGS:STRING=@CMAKE_C_FLAGS@"
+  "-DCMAKE_CXX_FLAGS:STRING=@CMAKE_CXX_FLAGS@"
+  "-DCMAKE_EXE_LINKER_FLAGS:STRING=@CMAKE_EXE_LINKER_FLAGS@"
+  "-DCMAKE_SHARED_LINKER_FLAGS:STRING=@CMAKE_SHARED_LINKER_FLAGS@"
+  "-DCMAKE_BUILD_TYPE:STRING=${PROGPATH_TEST_CONFIG}")
+
+run_package_step("${_library_build}" "@CMAKE_COMMAND@" ${_generator_args} ${_compiler_args}
+  "-DCMAKE_INSTALL_PREFIX:PATH=${_check_root}/configured prefix"
+  "-DCMAKE_INSTALL_LIBDIR:PATH=${_custom_libdir}"
+  "-DCMAKE_INSTALL_INCLUDEDIR:PATH=${_custom_includedir}"
+  "-DCMAKE_INSTALL_BINDIR:PATH=${_custom_bindir}"
+  "-DPROGPATH_UTF8:BOOL=@PROGPATH_UTF8@"
+  "-DPROGPATH_STRICT:BOOL=@PROGPATH_STRICT@"
+  "-DPROGPATH_CFLAGS:STRING=@PROGPATH_CFLAGS@"
+  "@PROJECT_SOURCE_DIR@")
+foreach(_library progpath progpath-static)
+  run_package_step("${_library_build}" "@CMAKE_COMMAND@" --build "${_library_build}"
+    --config "${PROGPATH_TEST_CONFIG}" --target "${_library}")
+endforeach()
+run_package_step("${_library_build}" "@CMAKE_COMMAND@"
+  "-DCMAKE_INSTALL_CONFIG_NAME=${PROGPATH_TEST_CONFIG}"
+  "-DCMAKE_INSTALL_PREFIX:PATH=${_original_prefix}"
+  -P "${_library_build}/cmake_install.cmake")
+
+file(RENAME "${_original_prefix}" "${_relocated_prefix}")
+string(REPLACE ";" " " _consumer_flags "@PP_CFLAGS@")
+run_package_step("${_consumer_build}" "@CMAKE_COMMAND@" ${_generator_args} ${_compiler_args}
+  "-Dprogpath_DIR:PATH=${_relocated_prefix}/${_custom_libdir}/cmake/progpath"
+  "-DPROGPATH_TEST_CFLAGS:STRING=${_consumer_flags}"
+  "@PROJECT_SOURCE_DIR@/tests/test_install")
+run_package_step("${_consumer_build}" "@CMAKE_COMMAND@" --build "${_consumer_build}"
+  --config "${PROGPATH_TEST_CONFIG}")
+run_package_step("${_consumer_build}" "@CMAKE_CTEST_COMMAND@"
+  -C "${PROGPATH_TEST_CONFIG}" --output-on-failure)

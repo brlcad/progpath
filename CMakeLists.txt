@@ -172,6 +172,17 @@ install(FILES
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/progpath
 )
 
+# Derive the prefix from the installed metadata so relative installation
+# directories continue to work after moving the whole installation.
+file(RELATIVE_PATH PROGPATH_PC_PREFIX_RELATIVE
+    "${CMAKE_INSTALL_FULL_LIBDIR}/pkgconfig" "${CMAKE_INSTALL_PREFIX}")
+foreach(_directory LIBDIR INCLUDEDIR)
+  if (IS_ABSOLUTE "${CMAKE_INSTALL_${_directory}}")
+    set(PROGPATH_PC_${_directory} "${CMAKE_INSTALL_${_directory}}")
+  else ()
+    set(PROGPATH_PC_${_directory} "\${prefix}/${CMAKE_INSTALL_${_directory}}")
+  endif ()
+endforeach()
 configure_file(progpath.pc.in progpath.pc @ONLY)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/progpath.pc"
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig
@@ -222,3 +233,12 @@ if (PROGPATH_CONFIG_WARNINGS)
 endif()
 
 add_subdirectory(tests)
+
+if (NOT CMAKE_CROSSCOMPILING)
+  configure_file(cmake/CheckInstalledPackage.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/CheckInstalledPackage.cmake" @ONLY)
+  add_test(NAME test_installed_relocation
+    COMMAND "${CMAKE_COMMAND}" "-DPROGPATH_TEST_CONFIG=$<CONFIG>"
+      -P "${CMAKE_CURRENT_BINARY_DIR}/CheckInstalledPackage.cmake")
+  set_tests_properties(test_installed_relocation PROPERTIES LABELS "packaging")
+endif ()
