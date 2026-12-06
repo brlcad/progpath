@@ -4,9 +4,6 @@ All notable changes to `progpath` should be documented in this file.
 
 ## Unreleased
 
-- Both path queries now return complete results in native and UTF-8 mode.
-  A short caller buffer fails with `ERANGE` and an empty result. Callers
-  that previously relied on truncation should request allocation or resize.
 - Capture the working directory at automatic initialization. Executable
   discovery selects the same path with or without diagnostic enumeration.
 
