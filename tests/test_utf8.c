@@ -35,7 +35,7 @@ int main(void) {
   static const char surrogate[] = "\xed\xa0\x80";
   static const char too_large[] = "\xf4\x90\x80\x80";
   static const char invalid_path[] = "/\xff";
-#  ifdef PP_WIN32_UTF8
+#  if defined(PROGPATH_UTF8) && defined(HAVE_WINDOWS_H)
   static const WCHAR surrogate_pair[] = {(WCHAR)0xd801, (WCHAR)0xdc37, 0};
   static const WCHAR invalid_utf16[][3] = {
       {(WCHAR)0xd800, 0, 0},       /* Lone high surrogate. */
@@ -64,8 +64,10 @@ int main(void) {
   }
   {
     char rejected[8] = {0};
+    char *rejected_ptr = rejected;
+    struct method m = {0, 0, "invalid UTF-8 test:, 0);
     errno = 0;
-    if (pp_copy_result(rejected, sizeof(rejected), invalid_path) ||
+    if (we_done_yet(m, &rejected_ptr, sizeof(rejected), invalid_path) ||
         rejected[0] != '\0' || errno != EILSEQ) {
       fprintf(stderr, "FAIL: invalid native path was not rejected with EILSEQ\n");
       failures++;
@@ -73,7 +75,7 @@ int main(void) {
       printf("PASS: invalid native path is rejected with EILSEQ\n");
     }
   }
-#  ifdef PP_WIN32_UTF8
+#  if defined(PROGPATH_UTF8) && defined(HAVE_WINDOWS_H)
   {
     size_t i;
     char *converted = wide_to_utf8(surrogate_pair);
