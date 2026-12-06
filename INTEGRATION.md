@@ -22,13 +22,17 @@ to both the compiled libraries and single-header implementations. It
 does not change the API or ABI: `progpath()` and `progipwd()` still
 return `char *`, with `len` measured in bytes.
 
+Pass a writable buffer and its positive capacity in bytes, including
+the terminating NUL. In native mode, a short buffer receives the first
+`len - 1` bytes of the path followed by NUL. When the caller needs the
+whole path, it can supply enough space or request allocation with
+`progpath(NULL, 0)` or `progipwd(NULL, 0)` and release the result with
+`free()`.
+
 In UTF-8 mode Windows paths are obtained as UTF-16 and converted to
-UTF-8. Byte-oriented platforms validate native path bytes and reject a
-path that is not valid UTF-8 with `errno == EILSEQ`; substituting or
-locale-converting those bytes could identify a different file. An
-undersized caller buffer returns `NULL` with an empty output buffer
-rather than splitting a UTF-8 sequence. Configuration or compilation
-fails when the target cannot provide the required guarantees.
+UTF-8. On byte-oriented systems the native path must already be valid
+UTF-8. A caller-supplied buffer in this mode must hold the entire
+encoded path and the terminating NUL.
 
 For a manually configured single-header integration, defining
 `PROGPATH_UTF8` before `PROGPATH_IMPLEMENTATION` selects the same mode.
