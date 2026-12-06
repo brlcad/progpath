@@ -34,6 +34,11 @@ int main(int ac, char *av[]) {
 }
 ```
 
+In native mode, the buffer size includes the terminating NUL. A short
+buffer receives a truncated path. Supply enough space when the whole
+path is needed, or request allocation as in the `progipwd(NULL, 0)`
+example above. Both functions support either form.
+
 ## build and run the demo
 
 ```shell
@@ -67,18 +72,14 @@ return valid UTF-8 while keeping the same two-function `char *` API:
 cmake -S . -B build -DPROGPATH_UTF8=ON
 ```
 
-on Windows, progpath uses native UTF-16 path APIs and converts their
-results strictly to UTF-8. on byte-oriented systems such as macOS,
-Linux, BSD, Solaris, AIX, and Haiku, paths that are already valid UTF-8
-are returned unchanged. a native byte path that is not valid UTF-8
-cannot be converted without changing which file it identifies, so the
-call fails instead with `errno` set to `EILSEQ`.
+on Windows, progpath converts native UTF-16 paths to UTF-8. on
+byte-oriented systems such as macOS, Linux, BSD, Solaris, AIX, and
+Haiku, this mode requires native paths that are already valid UTF-8.
+size a supplied buffer for the entire UTF-8 path and its terminating NUL.
 
 the generated header emits a compile-time error when UTF-8 mode is
 requested on an incompatible character model or when the required
-Windows Unicode APIs are unavailable. caller-provided buffers that are
-too small also fail rather than returning partial UTF-8. native path
-behavior remains the default.
+Windows Unicode APIs are unavailable.
 
 ## initialization
 
