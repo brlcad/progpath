@@ -65,7 +65,7 @@ int main(void) {
   {
     char rejected[8] = {0};
     char *rejected_ptr = rejected;
-    struct method m = {0, 0, "invalid UTF-8 test:, 0);
+    struct method m = {0, 0, "invalid UTF-8 test", 0};
     errno = 0;
     if (we_done_yet(m, &rejected_ptr, sizeof(rejected), invalid_path) ||
         rejected[0] != '\0' || errno != EILSEQ) {

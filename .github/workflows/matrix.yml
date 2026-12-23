@@ -448,7 +448,7 @@ jobs:
               # The pinned guest tar uses ANSI paths; restore Unicode inside ReactOS.
               i686-w64-mingw32-gcc-win32 -Wall -Wextra -Werror -static \
                 .github/scripts/reactos-utf8.c -o /build/restore-reactos-utf8.exe
-              mv /build/tests/utf8-测试 /build/tests/utf8-staging
+              mv /build/tests/utf8-测试𐐷 /build/tests/utf8-staging
             fi
             find /build/tests -type f -name 'test_*.exe' \
               | wc -l | tr -d '[:space:]' >/build/expected-test-count.txt

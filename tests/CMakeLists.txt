@@ -87,7 +87,7 @@ set_tests_properties(test_c_init PROPERTIES
 )
 
 if (PROGPATH_UTF8)
-  set(PROGPATH_UTF8_TEST_DIR "${CMAKE_CURRENT_BINARY_DIR}/utf8-测试")
+  set(PROGPATH_UTF8_TEST_DIR "${CMAKE_CURRENT_BINARY_DIR}/utf8-测试𐐷")
   file(MAKE_DIRECTORY "${PROGPATH_UTF8_TEST_DIR}")
 
   add_executable(test_utf8_compiled test_utf8.c)
