@@ -297,11 +297,6 @@ PROGPATH_EXPORT extern char *progipwd(char *buf, size_t len);
 #endif
 #ifdef HAVE_WINDOWS_H
 #  include <windows.h>
-#  ifdef PROGPATH_UTF8
-#    if !defined(CP_UTF8) || !defined(WC_ERR_INVALID_CHARS)
-#      error "PROGPATH_UTF8 requires strict Windows UTF-16 to UTF-8 conversion support"
-#    endif
-#  endif
 #endif
 #if defined(_WIN32) && !defined(__CYGWIN__)
 #  define chdir _chdir
@@ -481,12 +476,21 @@ static int is_valid_utf8(const char *str) {
 static char *wide_to_utf8(const WCHAR *wide) {
   char *utf8;
   int bytes;
+  const WCHAR *p;
 
   if (!wide)
     return NULL;
 
-  bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide, -1,
-                              NULL, 0, NULL, NULL);
+  /* ReactOS and pre-Vista Windows only accept zero flags for CP_UTF8. */
+  for (p = wide; *p; p++) {
+    if (IS_SURROGATE_PAIR(*p, p[1])) {
+      p++;
+    } else if (IS_HIGH_SURROGATE(*p) || IS_LOW_SURROGATE(*p)) {
+      errno = EILSEQ;
+      return NULL;
+    }
+  }
+  bytes = WideCharToMultiByte(CP_UTF8, 0, wide, -1, NULL, 0, NULL, NULL);
   if (bytes <= 0) {
     errno = EILSEQ;
     return NULL;
@@ -496,8 +500,7 @@ static char *wide_to_utf8(const WCHAR *wide) {
   if (!utf8)
     return NULL;
 
-  if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide, -1,
-                          utf8, bytes, NULL, NULL) != bytes) {
+  if (WideCharToMultiByte(CP_UTF8, 0, wide, -1, utf8, bytes, NULL, NULL) != bytes) {
     free(utf8);
     errno = EILSEQ;
     return NULL;
