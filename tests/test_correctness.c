@@ -12,6 +12,9 @@
  */
 
 #include "progpath.h"
+#ifdef HAVE_READLINK
+#  include "test_path_compare.h"
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -159,7 +162,7 @@ int main(void) {
 
     if (len > 0) {
       procpath[len] = '\0';
-      if (strcmp(pp, procpath) == 0) {
+      if (test_paths_equal(pp, procpath)) {
         PASS("progpath() matches /proc readlink result");
       } else {
         FAILF("progpath() \"%s\" != /proc readlink \"%s\"", pp, procpath);

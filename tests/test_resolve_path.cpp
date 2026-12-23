@@ -1,3 +1,5 @@
+#include "../progpath.cpp"
+
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
@@ -16,8 +18,6 @@
 #  define setenv_compat(name, value) setenv(name, value, 1)
 #  define unsetenv_compat(name) unsetenv(name)
 #endif
-
-#include "../progpath.cpp"
 
 static int ensure_dir(const char *path) {
   errno = 0;
@@ -57,7 +57,7 @@ static int join_path(char *dst, size_t dst_size, const char *lhs, const char *rh
 
 
 int main() {
-#if !defined(HAVE_REALPATH) || !defined(HAVE_UNISTD_H)
+#if !defined(HAVE_REALPATH) || !defined(HAVE_UNISTD_H) || (defined(PROGPATH_UTF8) && defined(HAVE_WINDOWS_H))
   std::puts("SKIP: explicit relative-path hardening requires realpath() and POSIX PATH handling");
   return 0;
 #else
