@@ -38,10 +38,10 @@ int main(void) {
 #  if defined(PROGPATH_UTF8) && defined(HAVE_WINDOWS_H)
   static const WCHAR surrogate_pair[] = {(WCHAR)0xd801, (WCHAR)0xdc37, 0};
   static const WCHAR invalid_utf16[][3] = {
-      {(WCHAR)0xd800, 0, 0},       /* Lone high surrogate. */
-      {(WCHAR)0xdc00, 0, 0},      /* Lone low surrogate. */
-      {(WCHAR)0xd800, L'A', 0},   /* High surrogate followed by a non-surrogate. */
-      {L'A', (WCHAR)0xd800, 0},   /* Truncated pair after valid input. */
+      {(WCHAR)0xd800, 0, 0},    /* Lone high surrogate. */
+      {(WCHAR)0xdc00, 0, 0},    /* Lone low surrogate. */
+      {(WCHAR)0xd800, L'A', 0}, /* High surrogate followed by a non-surrogate. */
+      {L'A', (WCHAR)0xd800, 0}, /* Truncated pair after valid input. */
   };
   static const char supplementary_utf8[] = "\xf0\x90\x90\xb7"; /* U+10437 */
 #  endif

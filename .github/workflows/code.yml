@@ -96,7 +96,8 @@ jobs:
     - name: Check Formatting
       run: |
         find . \( -name "*.[ch]" -o -name "*.cpp" \) -not -path "./build*" -not -path "./.git*" | xargs clang-format --dry-run --Werror
-        clang-format --assume-filename=progpath.h --dry-run --Werror < progpath.h.in
+        # clang-format inserts spaces into @VAR@ tokens, so leave directive lines alone.
+        clang-format --assume-filename=progpath.h --style='{BasedOnStyle: InheritParentConfig, OneLineFormatOffRegex: "^#"}' --dry-run --Werror < progpath.h.in
 
   cppcheck:
     if: github.event_name != 'schedule'
