@@ -56,9 +56,12 @@ jobs:
         cmake --build build_install --config Release
         cd build_install && ctest -C Release --output-on-failure
 
-    - name: Test pkg-config
+    - name: Test relocated pkg-config package
       if: matrix.os != 'windows-latest'
       run: |
-        export PKG_CONFIG_PATH=${{ github.workspace }}/inst/lib/pkgconfig
-        pkg-config --cflags --libs progpath
-        pkg-config --cflags --libs progpath | grep "\-lprogpath"
+        # Use only the installation moved by test_installed_relocation.
+        unset PKG_CONFIG_PATH
+        export PKG_CONFIG_LIBDIR="$PWD/build/installed-package-check/prefix relocated/lib/progpath-custom/pkgconfig"
+        # A compiler response file preserves the escaped spaces in the paths.
+        pkg-config --cflags --libs progpath > build/progpath.rsp
+        cc tests/test_install/test_consumer.c @build/progpath.rsp -o build/test_pkg_config
